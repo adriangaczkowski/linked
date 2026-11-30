@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LINKED — Daily Puzzle</title>
+  <style>
+    :root {
+      --bg: #080d17;
+      --panel: #11192b;
+      --panel-2: #18233b;
+      --border: #263654;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.16);
+      --ok: #22c55e;
+      --ok-soft: rgba(34, 197, 94, 0.16);
+      --ok-border: rgba(34, 197, 94, 0.72);
+      --err: #f87171;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #13203b 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px 12px 36px;
+      line-height: 1.4;
+    }
+
+    .app { max-width: 760px; margin: 0 auto; }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .title h1 { font-size: 2rem; letter-spacing: 0.08em; font-weight: 800; }
+    .title p { color: var(--muted); font-size: 0.9rem; }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .date-pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+
+    .stats { display: flex; gap: 10px; }
+    .stat {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 14px;
+      min-width: 90px;
+      text-align: center;
+    }
+    .stat-k { font-size: 0.7rem; text-transform: uppercase; color: var(--muted); letter-spacing: 0.06em; }
+    .stat-v { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .card-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    .status { font-size: 0.88rem; color: var(--muted); }
+    .status.ok { color: var(--ok); font-weight: 600; }
+    .status.err { color: var(--err); font-weight: 600; }
+
+    .letters {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .letter-tile {
+      background: var(--panel-2);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 4px;
+      min-height: 112px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .letter-tile:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .letter-tile.active:not(.locked) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .letter-tile.locked {
+      border-color: var(--ok-border);
+      background: var(--ok-soft);
+      cursor: default;
+    }
+
+    .l-name { font-size: 0.95rem; font-weight: 800; color: var(--muted); }
+    .letter-tile.locked .l-name { color: #86efac; }
+
+    .l-val {
+      font-size: 2rem;
+      font-weight: 800;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    .l-val.empty { color: #475569; font-size: 1.5rem; }
+
+    .l-tag { font-size: 0.72rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+    .letter-tile.locked .l-tag { color: #4ade80; }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .key {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 4px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .key:disabled { opacity: 0.3; cursor: not-allowed; }
+    .key.clr { color: #fca5a5; font-size: 0.84rem; }
+
+    .used-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      align-items: center;
+    }
+
+    .chip {
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+
+    .chip.used {
+      border-color: var(--ok-border);
+      background: var(--ok-soft);
+      color: #86efac;
+      font-weight: 700;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .btn.primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    .clues-title { font-size: 0.98rem; font-weight: 800; margin-bottom: 8px; }
+    .clues { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+
+    .clue {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .clue input[type="checkbox"] {
+      margin-top: 2px;
+      cursor: pointer;
+      accent-color: var(--accent);
+    }
+
+    .clue.done span { text-decoration: line-through; color: var(--muted); }
+
+    .win {
+      display: none;
+      background: var(--ok-soft);
+      border: 1px solid var(--ok-border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .win.show { display: block; }
+    .win h2 { color: #86efac; margin-bottom: 6px; }
+
+    @media (max-width: 600px) {
+      .letters { grid-template-columns: repeat(4, 1fr); }
+      .keypad { grid-template-columns: repeat(4, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="header">
+      <div class="title">
+        <h1>LINKED</h1>
+        <p id="dailySubtitle">Daily puzzle • Digits 1–7 for A–G</p>
+      </div>
+      <div class="controls-row">
+        <div class="date-pill" id="dateDisplay" aria-label="Puzzle date"></div>
+        <div class="stats">
+          <div class="stat">
+            <div class="stat-k">Time</div>
+            <div class="stat-v" id="timeVal">00:00</div>
+          </div>
+          <div class="stat">
+            <div class="stat-k">Steps</div>
+            <div class="stat-v" id="stepsVal">0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="win" id="winBox">
+      <h2>Solved!</h2>
+      <p id="winDesc"></p>
+      <div class="actions">
+        <button class="btn primary" id="winCopy" type="button">Copy Result</button>
+        <button class="btn" id="winChallenge" type="button">Challenge a Friend</button>
+        <button class="btn" id="winReset" type="button">Reset Today</button>
+      </div>
+    </div>
+
+    <div class="card-box">
+      <div class="top-bar">
+        <span class="badge" id="progressBadge">0 / 7 locked</span>
+        <span class="status" id="statusText">Select a letter card, then pick a digit (1–7).</span>
+      </div>
+
+      <div class="letters" id="lettersGrid"></div>
+      <div class="keypad" id="keypadGrid"></div>
+      <div class="used-row" id="usedRow"></div>
+
+      <div class="actions">
+        <button class="btn primary" id="copyBtn" type="button">Copy Result</button>
+        <button class="btn" id="challengeBtn" type="button">Challenge a Friend</button>
+        <button class="btn" id="resetBtn" type="button">Reset</button>
+      </div>
+    </div>
+
+    <div class="card-box">
+      <div class="clues-title">Clues (click to cross off as you deduce)</div>
+      <ul class="clues" id="cluesList"></ul>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const LETTERS = ["A", "B", "C", "D", "E", "F", "G"];
+
+      const PUZZLES_BY_DATE = {
+        "2026-11-30": {
+          sol: { A: 4, B: 1, C: 7, D: 2, E: 6, F: 3, G: 5 },
+          clues: [
+            "C > A > D",
+            "|E - A| = D",
+            "A < G < E",
+            "B < F < G",
+            "A + F = C",
+            "B < A, C, D, E, F, G"
+          ]
+        },
+        "2026-12-01": {
+          sol: { A: 2, B: 6, C: 1, D: 5, E: 7, F: 4, G: 3 },
+          clues: [
+            "E > D > F > G > A > C",
+            "A + G = D",
+            "E - B = C",
+            "|F - A| = D - G",
+            "C + F = D",
+            "B + C = E"
+          ]
+        },
+        "2026-12-02": {
+          sol: { A: 6, B: 3, C: 2, D: 7, E: 1, F: 5, G: 4 },
+          clues: [
+            "D > A > F > G > B > C > E",
+            "A + E = D",
+            "B + C = F",
+            "|F - B| = C",
+            "F - C = B",
+            "E + C = B"
+          ]
+        },
+        "2026-12-03": {
+          sol: { A: 5, B: 2, C: 4, D: 1, E: 7, F: 6, G: 3 },
+          clues: [
+            "E > F > A > C > G > B > D",
+            "C + G = E",
+            "A + D = F",
+            "B + G = A",
+            "|C - G| = D",
+            "B - D = D"
+          ]
+        },
+        "2026-12-04": {
+          sol: { A: 1, B: 7, C: 5, D: 4, E: 3, F: 2, G: 6 },
+          clues: [
+            "B > G > C > D > E > F > A",
+            "A + G = B",
+            "C + F = B",
+            "E + F = C",
+            "|D - F| = F",
+            "A + E = D"
+          ]
+        },
+        "2026-12-05": {
+          sol: { A: 7, B: 4, C: 3, D: 6, E: 2, F: 1, G: 5 },
+          clues: [
+            "A > D > G > B > C > E > F",
+            "C + B = A",
+            "D + F = A",
+            "E + F = C",
+            "|G - E| = C",
+            "B - F = C"
+          ]
+        },
+        "2026-12-06": {
+          sol: { A: 3, B: 5, C: 6, D: 1, E: 4, F: 7, G: 2 },
+          clues: [
+            "F > C > B > E > A > G > D",
+            "A + E = F",
+            "B + D = C",
+            "A + G = B",
+            "|E - G| = G",
+            "C - D = B"
+          ]
+        },
+        "2026-12-07": {
+          sol: { A: 6, B: 2, C: 7, D: 3, E: 5, F: 1, G: 4 },
+          clues: [
+            "C > A > E > G > D > B > F",
+            "B + E = C",
+            "D + G = C",
+            "E + F = A",
+            "|G - F| = D",
+            "D - F = B"
+          ]
+        },
+        "2026-12-08": {
+          sol: { A: 4, B: 7, C: 1, D: 5, E: 2, F: 6, G: 3 },
+          clues: [
+            "B > F > D > A > G > E > C",
+            "C + F = B",
+            "A + G = B",
+            "E + G = D",
+            "|D - A| = C",
+            "A - C = G"
+          ]
+        },
+        "2026-12-09": {
+          sol: { A: 2, B: 4, C: 6, D: 7, E: 1, F: 3, G: 5 },
+          clues: [
+            "D > C > G > B > F > A > E",
+            "E + C = D",
+            "B + F = D",
+            "A + F = G",
+            "|G - D| = E",
+            "G - B = E"
+          ]
+        },
+        "2026-12-10": {
+          sol: { A: 5, B: 1, C: 3, D: 6, E: 7, F: 2, G: 4 },
+          clues: [
+            "E > D > A > G > C > F > B",
+            "C + G = E",
+            "A + B = D",
+            "F + G = D",
+            "|E - A| = F",
+            "G - B = C"
+          ]
+        }
+      };
+
+      function getTodayIso() {
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      }
+
+      function formatDisplayDate(iso) {
+        const [y, m, d] = iso.split("-");
+        return `${d}.${m}.${y}`;
+      }
+
+      function evalSimpleMath(expr) {
+        const tokens = expr.trim().match(/[+-]|\d+/g);
+        if (!tokens) return NaN;
+        let total = 0;
+        let sign = 1;
+        for (const tok of tokens) {
+          if (tok === "+") sign = 1;
+          else if (tok === "-") sign = -1;
+          else {
+            total += sign * Number(tok);
+            sign = 1;
+          }
+        }
+        return total;
+      }
+
+      function evalExpr(expr, assign) {
+        let s = expr.trim();
+        while (/\|[^|]+\|/.test(s)) {
+          s = s.replace(/\|([^|]+)\|/g, function (_, inner) {
+            return String(Math.abs(evalExpr(inner, assign)));
+          });
+        }
+        s = s.replace(/\b([A-G])\b/g, function (_, l) {
+          return String(assign[l]);
+        });
+        return evalSimpleMath(s);
+      }
+
+      function checkClue(clue, assign) {
+        const trimmed = clue.trim();
+
+        const commaCmp = trimmed.match(/^([A-G])\s*(<|>)\s*([A-G](?:\s*,\s*[A-G])+)$/);
+        if (commaCmp) {
+          const left = assign[commaCmp[1]];
+          const op = commaCmp[2];
+          const rights = commaCmp[3].split(",").map((x) => assign[x.trim()]);
+          return rights.every((r) => (op === "<" ? left < r : left > r));
+        }
+
+        if (/^[A-G](\s*(>|<)\s*[A-G])+$/.test(trimmed)) {
+          const tokens = trimmed.split(/\s+/);
+          for (let i = 0; i < tokens.length - 2; i += 2) {
+            const left = assign[tokens[i]];
+            const op = tokens[i + 1];
+            const right = assign[tokens[i + 2]];
+            if (op === ">" && !(left > right)) return false;
+            if (op === "<" && !(left < right)) return false;
+          }
+          return true;
+        }
+
+        const sides = trimmed.split(/\s*=\s*/);
+        if (sides.length === 2) {
+          return evalExpr(sides[0], assign) === evalExpr(sides[1], assign);
+        }
+
+        return false;
+      }
+
+      function findSolutions(clues) {
+        const nums = [1, 2, 3, 4, 5, 6, 7];
+        const used = new Array(7).fill(false);
+        const current = [];
+        const matches = [];
+
+        function permute() {
+          if (current.length === 7) {
+            const assign = {
+              A: current[0],
+              B: current[1],
+              C: current[2],
+              D: current[3],
+              E: current[4],
+              F: current[5],
+              G: current[6]
+            };
+            if (clues.every((c) => checkClue(c, assign))) {
+              matches.push(assign);
+            }
+            return;
+          }
+          for (let i = 0; i < 7; i++) {
+            if (used[i]) continue;
+            used[i] = true;
+            current.push(nums[i]);
+            permute();
+            current.pop();
+            used[i] = false;
+          }
+        }
+
+        permute();
+        return matches;
+      }
+
+      function resolveActiveDate() {
+        const today = getTodayIso();
+        if (PUZZLES_BY_DATE[today]) return today;
+        return Object.keys(PUZZLES_BY_DATE).sort()[0];
+      }
+
+      let currentDate = resolveActiveDate();
+      let SOL = PUZZLES_BY_DATE[currentDate].sol;
+      let CLUES = PUZZLES_BY_DATE[currentDate].clues;
+
+      let selected = "A";
+      let picks = {};
+      let locked = {};
+      let checked = {};
+      let steps = 0;
+      let sec = 0;
+      let timer = null;
+      let running = false;
+      let solved = false;
+
+      const dateDisplay = document.getElementById("dateDisplay");
+      const dailySubtitle = document.getElementById("dailySubtitle");
+      const lettersGrid = document.getElementById("lettersGrid");
+      const keypadGrid = document.getElementById("keypadGrid");
+      const usedRow = document.getElementById("usedRow");
+      const cluesList = document.getElementById("cluesList");
+      const progressBadge = document.getElementById("progressBadge");
+      const statusText = document.getElementById("statusText");
+      const timeVal = document.getElementById("timeVal");
+      const stepsVal = document.getElementById("stepsVal");
+      const winBox = document.getElementById("winBox");
+      const winDesc = document.getElementById("winDesc");
+
+      function storageKey(iso) {
+        return `linked_puzzle_state_${iso}`;
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(
+            storageKey(currentDate),
+            JSON.stringify({ selected, picks, locked, checked, steps, sec, solved })
+          );
+        } catch (_) {}
+      }
+
+      function loadState(iso) {
+        try {
+          const raw = localStorage.getItem(storageKey(iso));
+          return raw ? JSON.parse(raw) : null;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function fmtTime(s) {
+        const mm = String(Math.floor(s / 60)).padStart(2, "0");
+        const ss = String(s % 60).padStart(2, "0");
+        return `${mm}:${ss}`;
+      }
+
+      function startTimer() {
+        if (running || solved) return;
+        running = true;
+        timer = setInterval(function () {
+          sec += 1;
+          timeVal.textContent = fmtTime(sec);
+          saveState();
+        }, 1000);
+      }
+
+      function stopTimer() {
+        if (timer) {
+          clearInterval(timer);
+          timer = null;
+        }
+        running = false;
+      }
+
+      function setStatus(msg, cls) {
+        statusText.textContent = msg;
+        statusText.className = "status" + (cls ? " " + cls : "");
+      }
+
+      function lockedCount() {
+        return LETTERS.filter((l) => !!locked[l]).length;
+      }
+
+      function renderLetters() {
+        lettersGrid.innerHTML = "";
+        LETTERS.forEach((l) => {
+          const isLocked = !!locked[l];
+          const isActive = selected === l;
+          const val = picks[l];
+
+          const tile = document.createElement("div");
+          tile.className =
+            "letter-tile" +
+            (isLocked ? " locked" : "") +
+            (isActive && !isLocked ? " active" : "");
+          tile.tabIndex = 0;
+          tile.setAttribute("role", "button");
+
+          tile.innerHTML =
+            `<div class="l-name">${l}</div>` +
+            `<div class="l-val ${val ? "" : "empty"}">${val ? val : "•"}</div>` +
+            `<div class="l-tag">${isLocked ? "Locked ✓" : isActive ? "Selected" : "Tap"}</div>`;
+
+          const selectLetter = function () {
+            selected = l;
+            saveState();
+            renderLetters();
+            renderKeypad();
+          };
+
+          tile.addEventListener("click", selectLetter);
+          tile.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              selectLetter();
+            }
+          });
+
+          lettersGrid.appendChild(tile);
+        });
+
+        progressBadge.textContent = `${lockedCount()} / 7 locked`;
+      }
+
+      function renderKeypad() {
+        keypadGrid.innerHTML = "";
+        const isLocked = !!locked[selected];
+
+        for (let d = 1; d <= 7; d++) {
+          const takenByOther = LETTERS.some((l) => l !== selected && picks[l] === d);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "key";
+          btn.textContent = String(d);
+          btn.disabled = solved || isLocked || takenByOther;
+          btn.addEventListener("click", function () {
+            applyDigit(selected, d);
+          });
+          keypadGrid.appendChild(btn);
+        }
+
+        const clr = document.createElement("button");
+        clr.type = "button";
+        clr.className = "key clr";
+        clr.textContent = "Clear";
+        clr.disabled = solved || isLocked || !picks[selected];
+        clr.addEventListener("click", function () {
+          clearDigit(selected);
+        });
+        keypadGrid.appendChild(clr);
+      }
+
+      function renderUsed() {
+        usedRow.innerHTML = "<span>Digits:</span>";
+        for (let d = 1; d <= 7; d++) {
+          const owner = LETTERS.find((l) => picks[l] === d);
+          const chip = document.createElement("span");
+          chip.className = "chip" + (owner ? " used" : "");
+          chip.textContent = owner ? `${d} → ${owner}` : String(d);
+          usedRow.appendChild(chip);
+        }
+      }
+
+      function renderClues() {
+        cluesList.innerHTML = "";
+        CLUES.forEach((txt, idx) => {
+          const isDone = !!checked[idx];
+          const li = document.createElement("li");
+          li.className = "clue" + (isDone ? " done" : "");
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = isDone;
+
+          const span = document.createElement("span");
+          span.textContent = txt;
+
+          const toggle = function (e) {
+            if (e.target !== cb) {
+              cb.checked = !cb.checked;
+            }
+            checked[idx] = cb.checked;
+            li.classList.toggle("done", cb.checked);
+            saveState();
+          };
+
+          li.addEventListener("click", toggle);
+          cb.addEventListener("change", function () {
+            checked[idx] = cb.checked;
+            li.classList.toggle("done", cb.checked);
+            saveState();
+          });
+
+          li.appendChild(cb);
+          li.appendChild(span);
+          cluesList.appendChild(li);
+        });
+      }
+
+      function applyDigit(letter, digit) {
+        if (solved || locked[letter]) return;
+
+        const dup = LETTERS.find((l) => l !== letter && picks[l] === digit);
+
+        startTimer();
+        steps += 1;
+        stepsVal.textContent = String(steps);
+
+        if (dup) {
+          setStatus(`Digit ${digit} is already on ${dup}.`, "err");
+          saveState();
+          return;
+        }
+
+        picks[letter] = digit;
+
+        if (SOL[letter] === digit) {
+          locked[letter] = true;
+          setStatus(`${letter} = ${digit} is locked in!`, "ok");
+          const next = LETTERS.find((l) => !locked[l]);
+          if (next) selected = next;
+        } else {
+          setStatus(`${digit} doesn't fit ${letter} with these clues.`, "err");
+        }
+
+        renderLetters();
+        renderKeypad();
+        renderUsed();
+
+        if (lockedCount() === LETTERS.length) {
+          solved = true;
+          stopTimer();
+          setStatus("All 7 letters solved!", "ok");
+          winDesc.textContent =
+            `Puzzle ${formatDisplayDate(currentDate)} solved in ${fmtTime(sec)} using ${steps} steps.`;
+          winBox.classList.add("show");
+          renderKeypad();
+        }
+
+        saveState();
+      }
+
+      function clearDigit(letter) {
+        if (solved || locked[letter] || !picks[letter]) return;
+        startTimer();
+        delete picks[letter];
+        steps += 1;
+        stepsVal.textContent = String(steps);
+        setStatus(`Cleared ${letter}.`);
+        renderLetters();
+        renderKeypad();
+        renderUsed();
+        saveState();
+      }
+
+      function makeShareText(isChallenge) {
+        const dStr = formatDisplayDate(currentDate);
+        const blocks = LETTERS.map((l) => (locked[l] ? "🟩" : "⬜")).join("");
+        const header = isChallenge
+          ? `Can you beat my LINKED (${dStr}) score?`
+          : `LINKED ${dStr} (${solved ? "Solved" : lockedCount() + "/7 locked"})`;
+        return `${header}\nTime: ${fmtTime(sec)} | Steps: ${steps}\n${blocks}`;
+      }
+
+      function copyShare(text, doneMsg) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(
+            () => setStatus(doneMsg, "ok"),
+            () => fallbackCopy(text, doneMsg)
+          );
+        } else {
+          fallbackCopy(text, doneMsg);
+        }
+      }
+
+      function fallbackCopy(text, doneMsg) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          setStatus(doneMsg, "ok");
+        } catch (_) {
+          setStatus("Could not copy automatically.", "err");
+        }
+        document.body.removeChild(ta);
+      }
+
+      function resetCurrentPuzzle() {
+        stopTimer();
+        selected = "A";
+        picks = {};
+        locked = {};
+        checked = {};
+        steps = 0;
+        sec = 0;
+        solved = false;
+        timeVal.textContent = "00:00";
+        stepsVal.textContent = "0";
+        winBox.classList.remove("show");
+        setStatus("Select a letter card, then pick a digit (1–7).");
+        saveState();
+        renderLetters();
+        renderKeypad();
+        renderUsed();
+        renderClues();
+      }
+
+      function loadPuzzleForDate(iso) {
+        if (!PUZZLES_BY_DATE[iso]) return;
+        stopTimer();
+        currentDate = iso;
+        SOL = PUZZLES_BY_DATE[currentDate].sol;
+        CLUES = PUZZLES_BY_DATE[currentDate].clues;
+
+        const dStr = formatDisplayDate(currentDate);
+        dateDisplay.textContent = dStr;
+        dailySubtitle.textContent = `Daily puzzle • ${dStr} • Digits 1–7 for A–G`;
+
+        const solutions = findSolutions(CLUES);
+        console.log(`[LINKED ${dStr}] Solutions found:`, solutions.length);
+
+        const saved = loadState(currentDate);
+        if (saved) {
+          selected = saved.selected || "A";
+          picks = saved.picks || {};
+          locked = saved.locked || {};
+          checked = saved.checked || {};
+          steps = saved.steps || 0;
+          sec = saved.sec || 0;
+          solved = !!saved.solved;
+          timeVal.textContent = fmtTime(sec);
+          stepsVal.textContent = String(steps);
+          if (solved) {
+            winDesc.textContent = `Puzzle ${dStr} solved in ${fmtTime(sec)} using ${steps} steps.`;
+            winBox.classList.add("show");
+            setStatus("All 7 letters solved!", "ok");
+          } else {
+            winBox.classList.remove("show");
+            setStatus("Select a letter card, then pick a digit (1–7).");
+          }
+          renderLetters();
+          renderKeypad();
+          renderUsed();
+          renderClues();
+        } else {
+          resetCurrentPuzzle();
+        }
+      }
+
+      function syncDate() {
+        const nextDate = resolveActiveDate();
+        if (nextDate !== currentDate) {
+          loadPuzzleForDate(nextDate);
+        }
+      }
+
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) syncDate();
+      });
+      window.addEventListener("focus", syncDate);
+      setInterval(syncDate, 60000);
+
+      document.getElementById("copyBtn").addEventListener("click", () => {
+        copyShare(makeShareText(false), "Result copied to clipboard.");
+      });
+      document.getElementById("winCopy").addEventListener("click", () => {
+        copyShare(makeShareText(false), "Result copied to clipboard.");
+      });
+      document.getElementById("challengeBtn").addEventListener("click", () => {
+        copyShare(makeShareText(true), "Challenge text copied to clipboard.");
+      });
+      document.getElementById("winChallenge").addEventListener("click", () => {
+        copyShare(makeShareText(true), "Challenge text copied to clipboard.");
+      });
+      document.getElementById("resetBtn").addEventListener("click", resetCurrentPuzzle);
+      document.getElementById("winReset").addEventListener("click", resetCurrentPuzzle);
+
+      document.addEventListener("keydown", function (e) {
+        if (solved) return;
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+
+        if (e.key >= "1" && e.key <= "7") {
+          applyDigit(selected, Number(e.key));
+        } else if (e.key === "Backspace" || e.key === "Delete") {
+          clearDigit(selected);
+        } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          const idx = LETTERS.indexOf(selected);
+          const dir = e.key === "ArrowRight" ? 1 : -1;
+          selected = LETTERS[(idx + dir + LETTERS.length) % LETTERS.length];
+          saveState();
+          renderLetters();
+          renderKeypad();
+        }
+      });
+
+      loadPuzzleForDate(currentDate);
+    })();
+  </script>
+</body>
+</html>
