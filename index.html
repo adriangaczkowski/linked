@@ -859,3 +859,110 @@
         locked = {};
         checked = {};
         steps = 0;
+        sec = 0;
+        solved = false;
+        timeVal.textContent = "00:00";
+        stepsVal.textContent = "0";
+        winBox.classList.remove("show");
+        setStatus("Select a letter card, then pick a digit (1–7).");
+        saveState();
+        renderLetters();
+        renderKeypad();
+        renderUsed();
+        renderClues();
+      }
+
+      function loadPuzzleForDate(iso) {
+        if (!PUZZLES_BY_DATE[iso]) return;
+        stopTimer();
+        currentDate = iso;
+        SOL = PUZZLES_BY_DATE[currentDate].sol;
+        CLUES = PUZZLES_BY_DATE[currentDate].clues;
+
+        const dStr = formatDisplayDate(currentDate);
+        dateDisplay.textContent = dStr;
+        dailySubtitle.textContent = `Daily puzzle • ${dStr} • Digits 1–7 for A–G`;
+
+        const solutions = findSolutions(CLUES);
+        console.log(`[LINKED ${dStr}] Solutions found:`, solutions.length);
+
+        const saved = loadState(currentDate);
+        if (saved) {
+          selected = saved.selected || "A";
+          picks = saved.picks || {};
+          locked = saved.locked || {};
+          checked = saved.checked || {};
+          steps = saved.steps || 0;
+          sec = saved.sec || 0;
+          solved = !!saved.solved;
+          timeVal.textContent = fmtTime(sec);
+          stepsVal.textContent = String(steps);
+          if (solved) {
+            winDesc.textContent = `Puzzle ${dStr} solved in ${fmtTime(sec)} using ${steps} steps.`;
+            winBox.classList.add("show");
+            setStatus("All 7 letters solved!", "ok");
+          } else {
+            winBox.classList.remove("show");
+            setStatus("Select a letter card, then pick a digit (1–7).");
+          }
+          renderLetters();
+          renderKeypad();
+          renderUsed();
+          renderClues();
+        } else {
+          resetCurrentPuzzle();
+        }
+      }
+
+      function syncDate() {
+        const nextDate = resolveActiveDate();
+        if (nextDate !== currentDate) {
+          loadPuzzleForDate(nextDate);
+        }
+      }
+
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) syncDate();
+      });
+      window.addEventListener("focus", syncDate);
+      setInterval(syncDate, 60000);
+
+      document.getElementById("copyBtn").addEventListener("click", () => {
+        copyShare(makeShareText(false), "Result copied to clipboard.");
+      });
+      document.getElementById("winCopy").addEventListener("click", () => {
+        copyShare(makeShareText(false), "Result copied to clipboard.");
+      });
+      document.getElementById("challengeBtn").addEventListener("click", () => {
+        copyShare(makeShareText(true), "Challenge text copied to clipboard.");
+      });
+      document.getElementById("winChallenge").addEventListener("click", () => {
+        copyShare(makeShareText(true), "Challenge text copied to clipboard.");
+      });
+      document.getElementById("resetBtn").addEventListener("click", resetCurrentPuzzle);
+      document.getElementById("winReset").addEventListener("click", resetCurrentPuzzle);
+
+      document.addEventListener("keydown", function (e) {
+        if (solved) return;
+        const tag = document.activeElement && document.activeElement.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA") return;
+
+        if (e.key >= "1" && e.key <= "7") {
+          applyDigit(selected, Number(e.key));
+        } else if (e.key === "Backspace" || e.key === "Delete") {
+          clearDigit(selected);
+        } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+          const idx = LETTERS.indexOf(selected);
+          const dir = e.key === "ArrowRight" ? 1 : -1;
+          selected = LETTERS[(idx + dir + LETTERS.length) % LETTERS.length];
+          saveState();
+          renderLetters();
+          renderKeypad();
+        }
+      });
+
+      loadPuzzleForDate(currentDate);
+    })();
+  </script>
+</body>
+</html>
